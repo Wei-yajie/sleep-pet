@@ -12,6 +12,24 @@ Before implementing feature work, also read `sleep_pet_codex_issues.md` in the r
 
 ---
 
+## Persistent Project Context
+
+These instructions are the persistent project rules for new Codex conversations opened in this repository. Treat them as active by default; the user should not need to repeat them in each new thread.
+
+The canonical instruction file is `AGENTS.md`, and the canonical development plan is `sleep_pet_codex_issues.md`. Similarly named backup copies such as `AGENTS(2).md` or `sleep_pet_codex_issues(2).md` are not authoritative unless the user explicitly asks to inspect or restore them. Before feature work, identify the current staged issue from the canonical plan, stay inside its scope, and follow its acceptance criteria and required verification commands. If an issue touches character animation or character assets, also read `docs/character-animation-contract.md`.
+
+The active workspace is:
+
+```text
+D:\personal\competition\sleep_pet
+```
+
+Use this repository as the first and primary search root. Prefer `rg`/`rg --files` from this directory before looking elsewhere. Do not perform broad searches of `C:\`, the user profile, or system directories unless the user explicitly asks, the task names a path outside the repository, or a required installed tool/SDK/configuration cannot be located from project-local evidence.
+
+Downloads, generated files, build caches, temporary files, and tool outputs should stay inside this repository whenever the tool supports it. Prefer project-local locations such as `.gradle/`, `.tmp/`, `build/`, or other repository-contained paths. If a tool must read from or write to a non-project location, explain why and keep the access narrowly scoped.
+
+---
+
 ## Current Delivery Target — Submission Demo
 
 The current delivery target is a **presentation-ready Android demo** that shows the complete product value through a real, polished UI.
@@ -274,6 +292,33 @@ If a dependency is needed:
 4. Avoid adding dependencies for trivial utilities.
 
 Do not download or commit audio, font, illustration, or icon assets with unclear licenses.
+
+All tool downloads and generated cache files must default to the project folder, not a global user directory or system drive. For Gradle and Android work, prefer project-local or project-scoped locations such as `.gradle/`, `.tmp/`, or another repository-contained cache directory unless a specific tool cannot function that way. If a command would download files outside the project folder, explicitly set the relevant cache/output environment variables first or explain why an exception is required.
+
+On this Windows machine, default to PowerShell 7 (`C:\Program Files\PowerShell\7\pwsh.exe`) for project scripts and local verification. Avoid Windows PowerShell 5 unless a tool explicitly requires it.
+
+### Persistent Windows Build and Review Environment
+
+Codex desktop updates may launch a process without inherited Windows variables, including `JAVA_HOME`, `ComSpec`, `LOCALAPPDATA`, or `ProgramFiles`. Do not treat the missing process variables as proof that Java is uninstalled, do not repeatedly search the whole system drive, and do not patch a single shell session as the final fix.
+
+For every Windows Gradle build in this repository, use the checked-in PowerShell bootstrap instead of invoking `gradlew.bat` directly:
+
+```powershell
+.\gradlew.ps1 :app:assembleDebug
+.\gradlew.ps1 :app:testDebugUnitTest
+.\gradlew.ps1 :app:lintDebug
+.\gradlew.ps1 :app:assembleRelease
+```
+
+`gradlew.ps1` must remain the canonical Windows build entry. It discovers JDK/SDK configuration from the current process, user-level environment, `local.properties`, and the configured project toolchain; validates JDK 17 or newer; restores required Windows process variables; and keeps Gradle/temp data project-local.
+
+The desktop `Sleep Pet Component Gallery` shortcut must be created or repaired through:
+
+```powershell
+.\tools\android-review\repair-workstation.ps1
+```
+
+Do not hand-edit the shortcut or duplicate its JDK/SDK configuration. The component launcher must use the same toolchain bootstrap, rebuild the current Debug APK, and retain its offline-emulator cold-boot recovery. Every ADB call in the review launcher must use the shared bounded-time wrapper; a hung ADB command must never block the cold-boot recovery loop. When it fails, inspect `.tmp/android-review.log`, `.tmp/emulator-stdout.log`, and `.tmp/emulator-stderr.log` before changing code.
 
 ---
 

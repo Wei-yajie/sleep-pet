@@ -1,0 +1,12 @@
+package com.sleeppet.domain.pet
+
+enum class PetPose {
+    NORMAL,
+    YAWNING,
+    WAITING_SITTING,
+    WAITING_WITH_PILLOW,
+    WAITING_WITH_BLANKET,
+    WAITING_AT_SCREEN_EDGE,
+    SLEEPING_CURLED,
+    SLEEPING_WITH_FLOWER,
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sleep Pet</string>
+    <string name="component_gallery_name">组件展示</string>
+    <string name="launch_logo_content_description">戴着睡帽熟睡的小狗</string>
+    <string name="launch_tagline">好好睡觉</string>
+</resources>

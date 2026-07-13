@@ -1,5 +1,7 @@
 # Sleep Pet Android — Codex 开发任务清单
 
+这是本仓库固定的 Codex 开发计划入口。新开的 Codex 对话应先遵循根目录 `AGENTS.md`，再按本文件的阶段、Issue 边界、验收标准和验证命令推进，不需要用户在每个对话中重复说明开发顺序。
+
 这份清单分成两个阶段：
 
 - **Phase A：Submission Demo** — 先完成一个可安装、可提交、可完整体验的作品 Demo。

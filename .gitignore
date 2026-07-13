@@ -1,0 +1,15 @@
+.gradle/
+.idea/
+.kotlin/
+.tmp/
+build/
+local.properties
+captures/
+*.iml
+*.apk
+*.aab
+
+app/build/
+
+# Accidental literal expansion created by a Windows environment placeholder.
+%SystemDrive%/
