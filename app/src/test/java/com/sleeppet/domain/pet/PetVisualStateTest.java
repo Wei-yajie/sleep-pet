@@ -28,15 +28,13 @@ public class PetVisualStateTest {
     }
 
     @Test
-    public void visualStateKeepsAccessorySeparateFromPose() {
+    public void visualStateKeepsPetTypeAndPoseTogether() {
         PetVisualState state = new PetVisualState(
             PetType.CAT,
-            PetPose.WAITING_WITH_PILLOW,
-            PetAccessory.SLEEP_HAT
+            PetPose.WAITING_WITH_PILLOW
         );
 
         assertEquals(PetType.CAT, state.getPetType());
         assertEquals(PetPose.WAITING_WITH_PILLOW, state.getPose());
-        assertEquals(PetAccessory.SLEEP_HAT, state.getAccessory());
     }
 }

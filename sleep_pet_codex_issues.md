@@ -181,10 +181,7 @@ Report exact command results and changed files.
 - SLEEPING_CURLED
 - SLEEPING_WITH_FLOWER
 
-支持装扮层：
-
-- NONE
-- SLEEP_HAT
+本阶段不实现运行时装扮叠加层。后续奖励形象（例如戴睡帽的宠物）应使用完整绘制、透视一致的新形象资源，而不是在现有姿态上叠加 Canvas 睡帽或星星。
 
 ## Out of Scope
 
@@ -196,7 +193,7 @@ Report exact command results and changed files.
 ## Acceptance Criteria
 
 - [ ] 三种宠物使用统一视觉风格。
-- [ ] 装扮可以作为独立层叠加，而不是复制整套页面逻辑。
+- [ ] 宠物组件不在现有姿态上叠加睡帽或星星；后续奖励可直接切换完整的新形象资源。
 - [ ] 等待和睡眠姿态可由状态驱动切换。
 - [ ] 轻微动画不会循环吸引注意力。
 - [ ] 日历方格支持右下角花朵槽位。
@@ -215,8 +212,7 @@ Report exact command results and changed files.
 
 1. 查看三种宠物。
 2. 切换普通、等待、睡眠状态。
-3. 切换睡帽装扮。
-4. 确认不同屏幕尺寸下不裁切。
+3. 确认不同屏幕尺寸下不裁切。
 
 ## Codex Prompt
 
@@ -236,7 +232,7 @@ Create Compose components for:
 
 Support CAT, DOG, and JELLYFISH.
 Support normal, one-time yawn, waiting, and sleeping poses listed in AGENTS.md.
-Support an optional sleep-hat overlay.
+Do not add runtime sleep-hat or star overlays. Future rewards should switch to complete authored appearances.
 
 Do not add complex or attention-seeking animation.
 Do not add a shop or currency UI.

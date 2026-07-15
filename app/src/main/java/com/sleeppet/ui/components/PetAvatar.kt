@@ -11,7 +11,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sleeppet.domain.model.PetType
-import com.sleeppet.domain.pet.PetAccessory
 import com.sleeppet.domain.pet.PetPose
 import com.sleeppet.domain.pet.PetVisualState
 import com.sleeppet.ui.components.character.CharacterAvatar
@@ -27,7 +26,6 @@ fun PetAppearance(
     CharacterAvatar(
         character = visualState.petType,
         state = visualState.pose,
-        accessory = visualState.accessory,
         modifier = modifier,
         size = size,
     )
@@ -38,13 +36,11 @@ fun PetAvatar(
     petType: PetType,
     modifier: Modifier = Modifier,
     pose: PetPose = PetPose.NORMAL,
-    accessory: PetAccessory = PetAccessory.NONE,
     size: Dp = 112.dp,
 ) {
     CharacterAvatar(
         character = petType,
         state = pose,
-        accessory = accessory,
         modifier = modifier,
         size = size,
     )
@@ -79,7 +75,6 @@ private fun PetAppearanceStatesPreview() {
                     visualState = PetVisualState(
                         petType = PetType.CAT,
                         pose = PetPose.NORMAL,
-                        accessory = PetAccessory.SLEEP_HAT,
                     ),
                     size = 96.dp,
                 )
