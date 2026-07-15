@@ -36,13 +36,14 @@ Do not replace this with a session-only `$env:JAVA_HOME = ...` workaround.
 `Sleep Pet Component Gallery` launches `tools/android-review/open-component-gallery.ps1`. The launcher:
 
 1. Uses the same toolchain bootstrap as Gradle.
-2. Runs every ADB command with a fixed timeout and restarts a stalled ADB bridge.
-3. Starts or reconnects the dedicated emulator.
+2. Runs every device ADB command with a fixed timeout and the explicit target `emulator-5556`.
+3. Starts or reconnects only the dedicated `SleepPet_Pixel_6_API_35` emulator on port `5556`.
 4. Detects a persistent offline or orphaned emulator and retries once with `-no-snapshot-load`.
 5. Builds and installs the latest Debug APK.
 6. Force-stops the old app process and opens `ComponentGalleryActivity`.
 
 The cold-boot retry does not wipe emulator data. It only bypasses a stale Quick Boot snapshot for that launch.
+The AVD and Android user data are stored under `.android-review/` in this repository. The launcher never adopts another project's emulator and never terminates or replaces the shared ADB server. If shared ADB is unresponsive, the command fails with an explicit maintenance error.
 
 ## Diagnostics
 

@@ -5,6 +5,79 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+if (-not ("SleepPetProcessInspection" -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class SleepPetProcessInspection {
+    [StructLayout(LayoutKind.Sequential)]
+    struct ProcessBasicInformation {
+        public IntPtr Reserved1;
+        public IntPtr PebBaseAddress;
+        public IntPtr Reserved2_0;
+        public IntPtr Reserved2_1;
+        public IntPtr UniqueProcessId;
+        public IntPtr Reserved3;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct UnicodeString {
+        public ushort Length;
+        public ushort MaximumLength;
+        public IntPtr Buffer;
+    }
+
+    [DllImport("ntdll.dll")]
+    static extern int NtQueryInformationProcess(IntPtr process, int informationClass, ref ProcessBasicInformation information, int length, out int returnLength);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern IntPtr OpenProcess(uint access, bool inheritHandle, int processId);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool ReadProcessMemory(IntPtr process, IntPtr address, byte[] buffer, int size, out IntPtr bytesRead);
+    [DllImport("kernel32.dll")]
+    static extern bool CloseHandle(IntPtr handle);
+
+    public static string GetCommandLine(int processId) {
+        const uint queryInformation = 0x0400;
+        const uint virtualMemoryRead = 0x0010;
+        var handle = OpenProcess(queryInformation | virtualMemoryRead, false, processId);
+        if (handle == IntPtr.Zero) return null;
+        try {
+            var information = new ProcessBasicInformation();
+            int returnLength;
+            if (NtQueryInformationProcess(handle, 0, ref information, Marshal.SizeOf<ProcessBasicInformation>(), out returnLength) != 0) return null;
+            int pointerSize = IntPtr.Size;
+            var parametersAddress = IntPtr.Add(information.PebBaseAddress, pointerSize == 8 ? 0x20 : 0x10);
+            var pointerBuffer = new byte[pointerSize];
+            IntPtr bytesRead;
+            if (!ReadProcessMemory(handle, parametersAddress, pointerBuffer, pointerBuffer.Length, out bytesRead)) return null;
+            var parameters = pointerSize == 8
+                ? new IntPtr(BitConverter.ToInt64(pointerBuffer, 0))
+                : new IntPtr(BitConverter.ToInt32(pointerBuffer, 0));
+            var commandLineAddress = IntPtr.Add(parameters, pointerSize == 8 ? 0x70 : 0x40);
+            var stringBuffer = new byte[Marshal.SizeOf<UnicodeString>()];
+            if (!ReadProcessMemory(handle, commandLineAddress, stringBuffer, stringBuffer.Length, out bytesRead)) return null;
+            var nativeString = new UnicodeString();
+            var nativeStringHandle = Marshal.AllocHGlobal(stringBuffer.Length);
+            try {
+                Marshal.Copy(stringBuffer, 0, nativeStringHandle, stringBuffer.Length);
+                nativeString = Marshal.PtrToStructure<UnicodeString>(nativeStringHandle);
+            } finally {
+                Marshal.FreeHGlobal(nativeStringHandle);
+            }
+            if (nativeString.Length == 0 || nativeString.Buffer == IntPtr.Zero) return String.Empty;
+            var textBuffer = new byte[nativeString.Length];
+            if (!ReadProcessMemory(handle, nativeString.Buffer, textBuffer, textBuffer.Length, out bytesRead)) return null;
+            return Encoding.Unicode.GetString(textBuffer);
+        } finally {
+            CloseHandle(handle);
+        }
+    }
+}
+'@ -ErrorAction Stop
+}
+
 function Get-DeviceState {
     $result = Invoke-SleepPetAdb -Config $Config -ArgumentList @("devices") -TimeoutSeconds 5
     if (-not (Test-SleepPetAdbSuccess -Result $result)) {
@@ -62,53 +135,29 @@ function Get-ConfiguredEmulatorProcesses {
             )
         })
 
+    $validatedParents = @($allEmulatorProcesses | Where-Object {
+        $_.ProcessName -eq "emulator" -and
+        [System.IO.Path]::GetFullPath($_.Path) -eq [System.IO.Path]::GetFullPath($Config.Emulator) -and
+        $null -ne ($commandLine = [SleepPetProcessInspection]::GetCommandLine($_.Id)) -and
+        $commandLine -match $avdPattern -and
+        $commandLine -match $portPattern
+    })
+
     if (Test-Path -LiteralPath $Config.EmulatorPidFile) {
         $recordedPid = 0
         if ([int]::TryParse((Get-Content -LiteralPath $Config.EmulatorPidFile -Raw).Trim(), [ref]$recordedPid)) {
-            $recordedProcess = Get-Process -Id $recordedPid -ErrorAction SilentlyContinue
-            if ($recordedProcess -and $recordedProcess.Path -and
-                [System.IO.Path]::GetFullPath($recordedProcess.Path).StartsWith(
-                    $emulatorRoot,
-                    [System.StringComparison]::OrdinalIgnoreCase
-                )) {
+            $recordedProcess = $validatedParents | Where-Object Id -eq $recordedPid | Select-Object -First 1
+            if ($recordedProcess) {
                 $processesById[$recordedProcess.Id] = $recordedProcess
+            } else {
+                Remove-Item -LiteralPath $Config.EmulatorPidFile -Force -ErrorAction SilentlyContinue
             }
+        } else {
+            Remove-Item -LiteralPath $Config.EmulatorPidFile -Force -ErrorAction SilentlyContinue
         }
     }
-
-    try {
-        $configuredProcesses = @(Get-CimInstance Win32_Process -ErrorAction Stop |
-            Where-Object {
-                $_.Name -in @("emulator.exe", "qemu-system-x86_64.exe") -and
-                $_.ExecutablePath -and
-                [System.IO.Path]::GetFullPath($_.ExecutablePath).StartsWith(
-                    $emulatorRoot,
-                    [System.StringComparison]::OrdinalIgnoreCase
-                ) -and
-                $_.CommandLine -match $avdPattern -and
-                $_.CommandLine -match $portPattern
-            })
-        foreach ($configuredProcess in $configuredProcesses) {
-            $process = Get-Process -Id $configuredProcess.ProcessId -ErrorAction SilentlyContinue
-            if ($process) {
-                $processesById[$process.Id] = $process
-            }
-        }
-    } catch {
-        # Some Codex desktop processes do not expose a working CIM provider.
-        # The PID file and parent-process fallback below remain available.
-    }
-
-    if ($processesById.Count -eq 0) {
-        $emulatorParents = @($allEmulatorProcesses | Where-Object { $_.ProcessName -eq "emulator" })
-        if ($emulatorParents.Count -eq 1) {
-            $processesById[$emulatorParents[0].Id] = $emulatorParents[0]
-        } elseif ($emulatorParents.Count -eq 0) {
-            $qemuProcesses = @($allEmulatorProcesses | Where-Object { $_.ProcessName -eq "qemu-system-x86_64" })
-            if ($qemuProcesses.Count -eq 1) {
-                $processesById[$qemuProcesses[0].Id] = $qemuProcesses[0]
-            }
-        }
+    foreach ($parent in $validatedParents) {
+        $processesById[$parent.Id] = $parent
     }
 
     $addedChild = $true
@@ -175,18 +224,6 @@ function Start-AdbServerWithTimeout {
         ("$($result.Output)$($result.ErrorOutput)" -notmatch "(?i)(failed|error|could not)")
 }
 
-function Stop-ConfiguredAdbProcesses {
-    param(
-        [Parameter(Mandatory = $true)]
-        $Config
-    )
-
-    $targetPath = [System.IO.Path]::GetFullPath($Config.Adb)
-    Get-Process adb -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -and ([System.IO.Path]::GetFullPath($_.Path) -eq $targetPath) } |
-        Stop-Process -Force -ErrorAction SilentlyContinue
-}
-
 function Ensure-AdbServer {
     param(
         [Parameter(Mandatory = $true)]
@@ -199,31 +236,15 @@ function Ensure-AdbServer {
         return
     }
 
-    Reset-AdbServer -Config $Config -Reason "Initial ADB responsiveness check failed."
-}
-
-function Reset-AdbServer {
-    param(
-        [Parameter(Mandatory = $true)]
-        $Config,
-        [Parameter(Mandatory = $true)]
-        [string] $Reason
-    )
-
-    Write-SleepPetReviewLog -Config $Config -Message "Recovering unresponsive ADB server. $Reason"
-    # ADB can leave a process behind that accepts a socket but no longer serves
-    # commands. Replace it only after the responsiveness check fails; restarting
-    # a healthy server can disconnect an already running emulator.
-    Stop-ConfiguredAdbProcesses -Config $Config
-    Start-Sleep -Seconds 1
-
-    Write-SleepPetReviewLog -Config $Config -Message "Starting ADB server."
+    # The ADB server is shared with other projects. Never terminate or replace
+    # it from this project; a stalled bridge is an explicit maintenance failure.
+    Write-SleepPetReviewLog -Config $Config -Message "ADB server is not responsive; attempting a bounded start-server request without stopping the shared server."
     if ((Start-AdbServerWithTimeout -Config $Config) -and (Test-AdbServerResponsive -Config $Config)) {
-        Write-SleepPetReviewLog -Config $Config -Message "ADB server recovered."
+        Write-SleepPetReviewLog -Config $Config -Message "ADB server became responsive without process replacement."
         return
     }
 
-    throw "ADB server did not become available after recovery: $Reason"
+    throw "Shared ADB server is not responsive. Automatic recovery is disabled to protect other project emulators."
 }
 
 function Invoke-EmulatorWindowCentering {
@@ -242,27 +263,13 @@ function Invoke-EmulatorWindowCentering {
     }
 }
 
-function Invoke-EmulatorAdbWarningDismissal {
-    $dismissScript = Join-Path $PSScriptRoot "dismiss-emulator-adb-warning.ps1"
-    if (-not (Test-Path -LiteralPath $dismissScript)) {
-        return
-    }
-
-    $messages = & $dismissScript -Attempts 1 -RetryDelayMilliseconds 0 2>$null
-    foreach ($message in $messages) {
-        if ($message -eq "Closed emulator ADB warning.") {
-            Write-SleepPetReviewLog -Config $Config -Message $message
-        }
-    }
-}
-
 function Start-ReviewEmulator {
     param(
         [switch] $ColdBoot
     )
 
     if (Test-EmulatorProcessRunning) {
-        Write-SleepPetReviewLog -Config $Config -Message "Existing emulator process detected; waiting for its ADB connection."
+        Write-SleepPetReviewLog -Config $Config -Message "Existing Sleep Pet emulator process detected; waiting for its ADB connection."
         $script:started = $true
         return
     }
@@ -294,7 +301,6 @@ function Start-ReviewEmulator {
     $script:started = $true
     $script:offlineSince = $null
     Start-Sleep -Milliseconds 500
-    Invoke-EmulatorAdbWarningDismissal
     Invoke-EmulatorWindowCentering
 }
 
@@ -303,6 +309,9 @@ if (-not (Test-Path -LiteralPath $Config.Adb)) {
 }
 if (-not (Test-Path -LiteralPath $Config.Emulator)) {
     throw "Cannot find emulator: $($Config.Emulator)"
+}
+if (-not (Test-Path -LiteralPath (Join-Path $Config.AndroidAvdHome "$($Config.AvdName).avd\config.ini"))) {
+    throw "Sleep Pet AVD is not provisioned. Run tools/android-review/repair-workstation.ps1 first."
 }
 
 Set-SleepPetEmulatorPreferences -Config $Config
@@ -319,22 +328,34 @@ $forceColdBootOnNextStart = $false
 for ($attempt = 0; $attempt -lt 180; $attempt++) {
     $deviceQuery = Get-DeviceState
     if (-not $deviceQuery.QuerySucceeded) {
-        Reset-AdbServer -Config $Config -Reason "Device-state query $($deviceQuery.Failure)."
-        Start-Sleep -Seconds 1
-        continue
+        throw "Unable to query ADB device state without restarting the shared server: $($deviceQuery.Failure)"
     }
     $state = $deviceQuery.State
-
-    Invoke-EmulatorAdbWarningDismissal
 
     if ($started -and (($attempt % 2) -eq 0)) {
         Invoke-EmulatorWindowCentering
     }
 
     if ($state -eq "device") {
+        $avdNameResult = Invoke-SleepPetAdb `
+            -Config $Config `
+            -ArgumentList @("-s", $Config.Serial, "emu", "avd", "name") `
+            -TimeoutSeconds 5
+        if (-not (Test-SleepPetAdbSuccess -Result $avdNameResult)) {
+            throw "Cannot verify the AVD behind $($Config.Serial): $(Get-SleepPetAdbFailureSummary -Result $avdNameResult)"
+        }
+        $connectedAvdName = ($avdNameResult.Output -split "`r?`n" |
+            Where-Object { $_.Trim() -and $_.Trim() -ne "OK" } |
+            Select-Object -First 1).Trim()
+        if ($connectedAvdName -ne $Config.AvdName) {
+            throw "$($Config.Serial) is attached to '$connectedAvdName', not Sleep Pet AVD '$($Config.AvdName)'. Refusing to use or stop it."
+        }
+
         $bootQuery = Test-BootCompleted
         if (-not $bootQuery.QuerySucceeded) {
-            Reset-AdbServer -Config $Config -Reason "Boot-state query $($bootQuery.Failure)."
+            if (($attempt % 5) -eq 0) {
+                Write-SleepPetReviewLog -Config $Config -Message "Waiting for configured emulator boot state: $($bootQuery.Failure)"
+            }
             Start-Sleep -Seconds 1
             continue
         }
@@ -368,6 +389,9 @@ for ($attempt = 0; $attempt -lt 180; $attempt++) {
             $offlineSince = $null
             $forceColdBootOnNextStart = $true
             $state = ""
+            # A first boot of a newly provisioned AVD can take several minutes.
+            # Give the dedicated cold boot its own full bounded wait window.
+            $attempt = -1
         } elseif (($attempt % 5) -eq 0) {
             Write-SleepPetReviewLog -Config $Config -Message "Waiting for configured emulator device."
         }

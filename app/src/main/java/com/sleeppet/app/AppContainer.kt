@@ -23,6 +23,8 @@ import com.sleeppet.domain.repository.NightSessionRepository
 import com.sleeppet.domain.repository.PetRewardRepository
 import com.sleeppet.domain.repository.SettingsRepository
 import com.sleeppet.domain.repository.WatchedAppRepository
+import com.sleeppet.domain.setup.CompleteSleepGuardSetup
+import com.sleeppet.domain.setup.PrepareSleepGuardSetup
 
 class AppContainer(
     context: Context,
@@ -51,6 +53,16 @@ class AppContainer(
     val installedAppReader: InstalledAppReader = selectPlatform(DemoInstalledAppReader())
     val reminderPresenter: PetReminderPresenter = selectPlatform(demoReminderPresenter)
     val sleepAudioPlayer: SleepAudioPlayer = selectPlatform(DemoSleepAudioPlayer())
+
+    val prepareSleepGuardSetup = PrepareSleepGuardSetup(
+        settingsRepository = settingsRepository,
+        watchedAppRepository = watchedAppRepository,
+        installedAppReader = installedAppReader,
+    )
+    val completeSleepGuardSetup = CompleteSleepGuardSetup(
+        settingsRepository = settingsRepository,
+        watchedAppRepository = watchedAppRepository,
+    )
 
     val demoForegroundAppController: DemoForegroundAppReader
         get() = demoForegroundAppReader

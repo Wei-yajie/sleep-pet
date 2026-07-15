@@ -1,5 +1,5 @@
 param(
-    [string] $TitlePattern = "Android Emulator - Tarot_Pixel_6_API_35*",
+    [string] $TitlePattern = "Android Emulator - SleepPet_Pixel_6_API_35*",
     [int] $Attempts = 20,
     [int] $RetryDelayMilliseconds = 500,
     [int] $PreferredWidth = 600

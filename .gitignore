@@ -2,6 +2,7 @@
 .idea/
 .kotlin/
 .tmp/
+.android-review/
 build/
 local.properties
 captures/

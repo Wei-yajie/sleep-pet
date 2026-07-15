@@ -57,7 +57,7 @@ try {
 
     try {
         & (Join-Path $toolsDir "ensure-emulator.ps1") -Config $config
-        & (Join-Path $toolsDir "center-emulator-window.ps1") |
+        & (Join-Path $toolsDir "center-emulator-window.ps1") -TitlePattern "Android Emulator - $($config.AvdName)*" |
             ForEach-Object { Add-Content -LiteralPath $config.Log -Value $_ }
 
         Invoke-ReviewDeviceCommand `
@@ -69,7 +69,7 @@ try {
 
         & (Join-Path $toolsDir "ensure-debug-apk.ps1") -Config $config
         & (Join-Path $toolsDir "open-activity.ps1") -Config $config -Activity $config.ComponentGalleryActivity
-        & (Join-Path $toolsDir "center-emulator-window.ps1") |
+        & (Join-Path $toolsDir "center-emulator-window.ps1") -TitlePattern "Android Emulator - $($config.AvdName)*" |
             ForEach-Object { Add-Content -LiteralPath $config.Log -Value $_ }
 
         Write-SleepPetReviewLog -Config $config -Message "Component gallery opened."

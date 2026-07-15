@@ -5,13 +5,10 @@ function Get-SleepPetReviewConfig {
     $projectDir = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\.."))
     $toolchain = Get-SleepPetAndroidToolchain -ProjectDir $projectDir
     $androidSdkRoot = $toolchain.AndroidSdkRoot
-    $avdName = "Tarot_Pixel_6_API_35"
-    $avdCandidates = @(
-        $env:ANDROID_AVD_HOME,
-        (Get-SleepPetUserEnvironmentValue -Name "ANDROID_AVD_HOME"),
-        "D:\codex\work\android\avd"
-    ) | Where-Object { $_ }
-    $androidAvdHome = Select-SleepPetExistingDirectory -Description "the Android review AVD" -RequiredRelativePath "$avdName.avd\config.ini" -Candidates $avdCandidates
+    $avdName = "SleepPet_Pixel_6_API_35"
+    $androidReviewRoot = Join-Path $projectDir ".android-review"
+    $androidAvdHome = Join-Path $androidReviewRoot "avd"
+    $androidUserHome = Join-Path $androidReviewRoot "android-user-home"
 
     [pscustomobject]@{
         ProjectDir = $projectDir
@@ -19,9 +16,14 @@ function Get-SleepPetReviewConfig {
         JavaHome = $toolchain.JavaHome
         GradleUserHome = $toolchain.GradleUserHome
         AndroidAvdHome = $androidAvdHome
+        AndroidUserHome = $androidUserHome
         AndroidSdkRoot = $androidSdkRoot
         Emulator = Join-Path $androidSdkRoot "emulator\emulator.exe"
         Adb = Join-Path $androidSdkRoot "platform-tools\adb.exe"
+        AvdManager = Join-Path $androidSdkRoot "cmdline-tools\latest\bin\avdmanager.bat"
+        SystemImagePackage = "system-images;android-35;google_apis;x86_64"
+        SystemImageDirectory = Join-Path $androidSdkRoot "system-images\android-35\google_apis\x86_64"
+        DeviceProfile = "pixel_6"
         AvdName = $avdName
         Serial = "emulator-5556"
         EmulatorPort = "5556"
@@ -42,7 +44,10 @@ function Initialize-SleepPetReviewEnvironment {
     )
 
     Initialize-SleepPetAndroidEnvironment -Toolchain $Config
+    New-Item -ItemType Directory -Force -Path $Config.AndroidAvdHome, $Config.AndroidUserHome | Out-Null
     $env:ANDROID_AVD_HOME = $Config.AndroidAvdHome
+    $env:ANDROID_USER_HOME = $Config.AndroidUserHome
+    $env:ANDROID_SERIAL = $Config.Serial
 }
 
 function Invoke-SleepPetAdb {
@@ -53,6 +58,14 @@ function Invoke-SleepPetAdb {
         [string[]] $ArgumentList,
         [int] $TimeoutSeconds = 10
     )
+
+    $hostOnlyCommands = @("devices", "start-server", "version")
+    $hasExplicitSerial = $ArgumentList.Count -ge 2 -and
+        $ArgumentList[0] -eq "-s" -and
+        $ArgumentList[1] -eq $Config.Serial
+    if ($ArgumentList.Count -gt 0 -and $ArgumentList[0] -notin $hostOnlyCommands -and -not $hasExplicitSerial) {
+        throw "Sleep Pet device ADB commands must target -s $($Config.Serial)."
+    }
 
     $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = $Config.Adb
