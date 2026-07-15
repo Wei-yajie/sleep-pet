@@ -20,6 +20,8 @@
     <string name="setup_threshold_minutes">%1$d 分钟</string>
     <string name="setup_watched_apps_title">哪些 App 容易让你睡前停不下来？</string>
     <string name="setup_watched_apps_note">只在你设置的睡眠守护时间内，我才会轻轻来找你。</string>
+    <string name="setup_details_confirm">确认</string>
+    <string name="setup_back">返回上一步</string>
     <string name="setup_start_button">开启睡眠守护</string>
     <string name="setup_error_equal_time">开始和结束时间需要留一点间隔。</string>
     <string name="setup_error_no_apps">选一个容易停不下来的 App，我才知道什么时候陪你。</string>

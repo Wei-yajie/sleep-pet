@@ -1,5 +1,6 @@
 package com.sleeppet.ui.setup
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -24,6 +24,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,6 +50,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
 import com.sleeppet.R
 import com.sleeppet.app.AppContainer
 import com.sleeppet.domain.model.PetType
@@ -71,6 +74,11 @@ private data class SetupFormState(
     val reminderThresholdMinutes: Int = 10,
     val watchedApps: List<WatchedApp> = emptyList(),
 )
+
+private enum class SetupPage {
+    DETAILS,
+    WATCHED_APPS,
+}
 
 @Composable
 fun SleepGuardSetupRoute(
@@ -121,153 +129,56 @@ private fun SleepGuardSetupScreen(
     onComplete: (SleepGuardSetupDraft) -> Unit,
     completeSetup: CompleteSleepGuardSetup,
 ) {
-    var showErrors by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(SetupPage.DETAILS) }
+    var showDetailsErrors by remember { mutableStateOf(false) }
+    var showWatchedAppsErrors by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var timePickerTarget by remember { mutableStateOf<TimePickerTarget?>(null) }
     val scope = rememberCoroutineScope()
     val errors = remember(form) {
         com.sleeppet.domain.setup.SleepGuardSetupValidator.validate(form.toDraft())
     }
+    val detailsErrors = errors - SleepGuardSetupError.NO_WATCHED_APPS_SELECTED
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .windowInsetsPadding(WindowInsets.navigationBars),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            horizontal = SleepPetSpacing.Large,
-            vertical = SleepPetSpacing.XXLarge,
-        ),
-        verticalArrangement = Arrangement.spacedBy(SleepPetSpacing.Large),
-    ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(SleepPetSpacing.Small)) {
-                Text(
-                    text = androidx.compose.ui.res.stringResource(R.string.setup_title),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                Text(
-                    text = androidx.compose.ui.res.stringResource(R.string.setup_subtitle),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-        }
-        item {
-            SetupSectionTitle(androidx.compose.ui.res.stringResource(R.string.setup_pet_title))
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(SleepPetSpacing.Small)) {
-                PetType.entries.forEach { petType ->
-                    PetChoice(
-                        petType = petType,
-                        selected = form.petType == petType,
-                        onClick = { onFormChanged(form.copy(petType = petType)) },
-                        modifier = Modifier.weight(1f),
-                    )
+    BackHandler(enabled = page == SetupPage.WATCHED_APPS) {
+        page = SetupPage.DETAILS
+    }
+
+    when (page) {
+        SetupPage.DETAILS -> SleepGuardDetailsPage(
+            form = form,
+            onFormChanged = onFormChanged,
+            errors = if (showDetailsErrors) detailsErrors else emptySet(),
+            onStartTimeClick = { timePickerTarget = TimePickerTarget.START },
+            onEndTimeClick = { timePickerTarget = TimePickerTarget.END },
+            onConfirm = {
+                showDetailsErrors = true
+                if (detailsErrors.isEmpty()) {
+                    page = SetupPage.WATCHED_APPS
                 }
-            }
-        }
-        item {
-            SetupSectionTitle(androidx.compose.ui.res.stringResource(R.string.setup_sleep_time_title))
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(SleepPetSpacing.Medium)) {
-                TimeChoiceCard(
-                    title = androidx.compose.ui.res.stringResource(R.string.setup_start_time),
-                    time = form.sleepStartMinute,
-                    onClick = { timePickerTarget = TimePickerTarget.START },
-                    modifier = Modifier.weight(1f),
-                )
-                TimeChoiceCard(
-                    title = androidx.compose.ui.res.stringResource(R.string.setup_end_time),
-                    time = form.sleepEndMinute,
-                    onClick = { timePickerTarget = TimePickerTarget.END },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-        item {
-            SetupSectionTitle(androidx.compose.ui.res.stringResource(R.string.setup_threshold_title))
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(SleepPetSpacing.Small)) {
-                listOf(5, 10, 15).forEach { minutes ->
-                    FilterChip(
-                        selected = form.reminderThresholdMinutes == minutes,
-                        onClick = { onFormChanged(form.copy(reminderThresholdMinutes = minutes)) },
-                        label = { Text(androidx.compose.ui.res.stringResource(R.string.setup_threshold_minutes, minutes)) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-        item {
-            SetupSectionTitle(androidx.compose.ui.res.stringResource(R.string.setup_watched_apps_title))
-        }
-        items(form.watchedApps, key = WatchedApp::id) { app ->
-            WatchedAppChoice(
-                app = app,
-                onClick = {
-                    onFormChanged(
-                        form.copy(
-                            watchedApps = form.watchedApps.map { current ->
-                                if (current.id == app.id) current.copy(isSelected = !current.isSelected) else current
-                            },
-                        ),
-                    )
-                },
-            )
-        }
-        item {
-            Text(
-                text = androidx.compose.ui.res.stringResource(R.string.setup_watched_apps_note),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        if (showErrors && errors.isNotEmpty()) {
-            item {
-                SleepPetCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(SleepPetSpacing.Large),
-                        verticalArrangement = Arrangement.spacedBy(SleepPetSpacing.Small),
-                    ) {
-                        if (SleepGuardSetupError.EQUAL_SLEEP_TIMES in errors) {
-                            SetupErrorText(androidx.compose.ui.res.stringResource(R.string.setup_error_equal_time))
+            },
+        )
+
+        SetupPage.WATCHED_APPS -> WatchedAppsPage(
+            form = form,
+            onFormChanged = onFormChanged,
+            showSelectionError = showWatchedAppsErrors && SleepGuardSetupError.NO_WATCHED_APPS_SELECTED in errors,
+            saving = saving,
+            onBack = { page = SetupPage.DETAILS },
+            onComplete = {
+                showWatchedAppsErrors = true
+                if (errors.isEmpty() && !saving) {
+                    saving = true
+                    scope.launch {
+                        when (completeSetup(form.toDraft())) {
+                            CompleteSleepGuardSetupResult.Success -> onComplete(form.toDraft())
+                            is CompleteSleepGuardSetupResult.Invalid -> Unit
                         }
-                        if (SleepGuardSetupError.NO_WATCHED_APPS_SELECTED in errors) {
-                            SetupErrorText(androidx.compose.ui.res.stringResource(R.string.setup_error_no_apps))
-                        }
-                        if (SleepGuardSetupError.INVALID_REMINDER_THRESHOLD in errors) {
-                            SetupErrorText(androidx.compose.ui.res.stringResource(R.string.setup_error_invalid_threshold))
-                        }
+                        saving = false
                     }
                 }
-            }
-        }
-        item {
-            SleepPetPrimaryButton(
-                text = androidx.compose.ui.res.stringResource(R.string.setup_start_button),
-                onClick = {
-                    showErrors = true
-                    if (errors.isEmpty() && !saving) {
-                        saving = true
-                        scope.launch {
-                            when (completeSetup(form.toDraft())) {
-                                CompleteSleepGuardSetupResult.Success -> onComplete(form.toDraft())
-                                is CompleteSleepGuardSetupResult.Invalid -> Unit
-                            }
-                            saving = false
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !saving,
-            )
-        }
+            },
+        )
     }
 
     timePickerTarget?.let { target ->
@@ -295,6 +206,208 @@ private fun SleepGuardSetupScreen(
 }
 
 @Composable
+private fun SleepGuardDetailsPage(
+    form: SetupFormState,
+    onFormChanged: (SetupFormState) -> Unit,
+    errors: Set<SleepGuardSetupError>,
+    onStartTimeClick: () -> Unit,
+    onEndTimeClick: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                start = SleepPetSpacing.Large,
+                top = SleepPetSpacing.XXLarge,
+                end = SleepPetSpacing.Large,
+                bottom = SleepPetSpacing.Large,
+            ),
+            verticalArrangement = Arrangement.spacedBy(SleepPetSpacing.Large),
+        ) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(SleepPetSpacing.Small)) {
+                    Text(
+                        text = androidx.compose.ui.res.stringResource(R.string.setup_title),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        style = MaterialTheme.typography.headlineMedium,
+                    )
+                    Text(
+                        text = androidx.compose.ui.res.stringResource(R.string.setup_subtitle),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
+            item {
+                SetupSectionTitle(androidx.compose.ui.res.stringResource(R.string.setup_pet_title))
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(SleepPetSpacing.Small)) {
+                    PetType.entries.forEach { petType ->
+                        PetChoice(
+                            petType = petType,
+                            selected = form.petType == petType,
+                            onClick = { onFormChanged(form.copy(petType = petType)) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+            item {
+                SetupSectionTitle(androidx.compose.ui.res.stringResource(R.string.setup_sleep_time_title))
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(SleepPetSpacing.Medium)) {
+                    TimeChoiceCard(
+                        title = androidx.compose.ui.res.stringResource(R.string.setup_start_time),
+                        time = form.sleepStartMinute,
+                        onClick = onStartTimeClick,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TimeChoiceCard(
+                        title = androidx.compose.ui.res.stringResource(R.string.setup_end_time),
+                        time = form.sleepEndMinute,
+                        onClick = onEndTimeClick,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            item {
+                SetupSectionTitle(androidx.compose.ui.res.stringResource(R.string.setup_threshold_title))
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(SleepPetSpacing.Small)) {
+                    listOf(5, 10, 15).forEach { minutes ->
+                        FilterChip(
+                            selected = form.reminderThresholdMinutes == minutes,
+                            onClick = { onFormChanged(form.copy(reminderThresholdMinutes = minutes)) },
+                            label = { Text(androidx.compose.ui.res.stringResource(R.string.setup_threshold_minutes, minutes)) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+            if (errors.isNotEmpty()) {
+                item {
+                    SleepPetCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(SleepPetSpacing.Large),
+                            verticalArrangement = Arrangement.spacedBy(SleepPetSpacing.Small),
+                        ) {
+                            if (SleepGuardSetupError.EQUAL_SLEEP_TIMES in errors) {
+                                SetupErrorText(androidx.compose.ui.res.stringResource(R.string.setup_error_equal_time))
+                            }
+                            if (SleepGuardSetupError.INVALID_REMINDER_THRESHOLD in errors) {
+                                SetupErrorText(androidx.compose.ui.res.stringResource(R.string.setup_error_invalid_threshold))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        SleepPetPrimaryButton(
+            text = androidx.compose.ui.res.stringResource(R.string.setup_details_confirm),
+            onClick = onConfirm,
+            modifier = Modifier
+                .padding(horizontal = SleepPetSpacing.Large, vertical = SleepPetSpacing.Medium)
+                .fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun WatchedAppsPage(
+    form: SetupFormState,
+    onFormChanged: (SetupFormState) -> Unit,
+    showSelectionError: Boolean,
+    saving: Boolean,
+    onBack: () -> Unit,
+    onComplete: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                start = SleepPetSpacing.Large,
+                top = SleepPetSpacing.Medium,
+                end = SleepPetSpacing.Large,
+                bottom = SleepPetSpacing.Large,
+            ),
+            verticalArrangement = Arrangement.spacedBy(SleepPetSpacing.Large),
+        ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(SleepPetSpacing.Small),
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = androidx.compose.ui.res.stringResource(R.string.setup_back),
+                            tint = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
+                    SetupSectionTitle(androidx.compose.ui.res.stringResource(R.string.setup_watched_apps_title))
+                }
+            }
+            items(form.watchedApps, key = WatchedApp::id) { app ->
+                WatchedAppChoice(
+                    app = app,
+                    onClick = {
+                        onFormChanged(
+                            form.copy(
+                                watchedApps = form.watchedApps.map { current ->
+                                    if (current.id == app.id) current.copy(isSelected = !current.isSelected) else current
+                                },
+                            ),
+                        )
+                    },
+                )
+            }
+            item {
+                Text(
+                    text = androidx.compose.ui.res.stringResource(R.string.setup_watched_apps_note),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (showSelectionError) {
+                item {
+                    SleepPetCard(modifier = Modifier.fillMaxWidth()) {
+                        SetupErrorText(
+                            text = androidx.compose.ui.res.stringResource(R.string.setup_error_no_apps),
+                            modifier = Modifier.padding(SleepPetSpacing.Large),
+                        )
+                    }
+                }
+            }
+        }
+
+        SleepPetPrimaryButton(
+            text = androidx.compose.ui.res.stringResource(R.string.setup_start_button),
+            onClick = onComplete,
+            modifier = Modifier
+                .padding(horizontal = SleepPetSpacing.Large, vertical = SleepPetSpacing.Medium)
+                .fillMaxWidth(),
+            enabled = !saving,
+        )
+    }
+}
+
+@Composable
 private fun SetupSectionTitle(text: String) {
     Text(
         text = text,
@@ -304,8 +417,16 @@ private fun SetupSectionTitle(text: String) {
 }
 
 @Composable
-private fun SetupErrorText(text: String) {
-    Text(text = text, color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodyMedium)
+private fun SetupErrorText(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.tertiary,
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }
 
 @Composable
@@ -386,7 +507,11 @@ private fun WatchedAppChoice(
         ) {
             AppIcon(app)
             Text(text = app.displayName, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
-            Checkbox(checked = app.isSelected, onCheckedChange = { onClick() })
+            Checkbox(
+                checked = app.isSelected,
+                onCheckedChange = { onClick() },
+                modifier = Modifier.align(Alignment.CenterVertically),
+            )
         }
     }
 }

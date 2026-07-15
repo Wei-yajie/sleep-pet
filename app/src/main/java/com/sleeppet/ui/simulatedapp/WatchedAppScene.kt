@@ -34,7 +34,6 @@ import com.sleeppet.R
 import com.sleeppet.app.AppContainer
 import com.sleeppet.domain.model.WatchedApp
 import com.sleeppet.ui.components.SleepPetTextButton
-import com.sleeppet.ui.launch.LaunchScreen
 import com.sleeppet.ui.theme.SleepPetShapes
 import com.sleeppet.ui.theme.SleepPetSpacing
 import kotlinx.coroutines.flow.first
@@ -61,7 +60,11 @@ fun WatchedAppRoute(
 
     val readyApp = app
     if (readyApp == null) {
-        LaunchScreen()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        )
     } else {
         WatchedAppScene(app = readyApp, onBack = onBack)
     }

@@ -2,13 +2,16 @@ package com.sleeppet.app.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.MaterialTheme
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.sleeppet.SleepPetApplication
 import com.sleeppet.app.AppContainer
-import com.sleeppet.ui.launch.LaunchScreen
 import com.sleeppet.ui.setup.SleepGuardSetupRoute
 import com.sleeppet.ui.simulatedapp.WatchedAppRoute
 import kotlinx.coroutines.flow.first
@@ -33,7 +36,11 @@ fun SleepPetApp(
         startDestination = SleepPetRoute.Entry,
     ) {
         composable(SleepPetRoute.Entry) {
-            LaunchScreen()
+            Box(
+                modifier = androidx.compose.ui.Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
+            )
             LaunchedEffect(container) {
                 val settings = container.settingsRepository.settings.first()
                 val selectedApp = container.watchedAppRepository.watchedApps.first()
