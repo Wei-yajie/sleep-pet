@@ -12,7 +12,13 @@ import com.sleeppet.demo.apps.DemoForegroundAppReader
 import com.sleeppet.demo.apps.DemoInstalledAppReader
 import com.sleeppet.demo.audio.DemoSleepAudioPlayer
 import com.sleeppet.demo.reminder.InAppPetReminderPresenter
+import com.sleeppet.demo.reminder.PetReminderPresentationState
+import com.sleeppet.demo.reminder.SleepGuardReminderCoordinator
+import com.sleeppet.demo.sleepguard.DemoSleepGuardMonitor
+import com.sleeppet.demo.sleepguard.DemoWatchedAppSession
 import com.sleeppet.demo.time.DemoAppClock
+import com.sleeppet.domain.chat.BedtimeChatEngine
+import com.sleeppet.domain.chat.NightSessionLifecycle
 import com.sleeppet.domain.platform.AppClock
 import com.sleeppet.domain.platform.ForegroundAppReader
 import com.sleeppet.domain.platform.InstalledAppReader
@@ -48,11 +54,42 @@ class AppContainer(
     private val demoReminderPresenter = InAppPetReminderPresenter()
 
     // Mode selection stays here so UI and domain code never branch on DEMO/PRODUCTION.
-    val appClock: AppClock = selectPlatform(DemoAppClock())
+    private val demoAppClock = DemoAppClock()
+    val appClock: AppClock = selectPlatform(demoAppClock)
     val foregroundAppReader: ForegroundAppReader = selectPlatform(demoForegroundAppReader)
     val installedAppReader: InstalledAppReader = selectPlatform(DemoInstalledAppReader())
     val reminderPresenter: PetReminderPresenter = selectPlatform(demoReminderPresenter)
     val sleepAudioPlayer: SleepAudioPlayer = selectPlatform(DemoSleepAudioPlayer())
+
+    val sleepGuardEngine = com.sleeppet.domain.sleepguard.SleepGuardEngine()
+    val bedtimeChatEngine = BedtimeChatEngine()
+    val nightSessionLifecycle = NightSessionLifecycle(
+        repository = nightSessionRepository,
+        clock = appClock,
+    )
+    val demoSleepGuardMonitor = DemoSleepGuardMonitor(
+        settingsRepository = settingsRepository,
+        watchedAppRepository = watchedAppRepository,
+        appClock = appClock,
+        foregroundAppReader = demoForegroundAppReader,
+        engine = sleepGuardEngine,
+        shouldEvaluate = {
+            demoReminderPresenter.presentationState.value !is PetReminderPresentationState.Expanded
+        },
+    )
+    val sleepGuardReminderCoordinator = SleepGuardReminderCoordinator(
+        decisions = demoSleepGuardMonitor.decision,
+        settingsRepository = settingsRepository,
+        appClock = appClock,
+        presenter = reminderPresenter,
+    )
+    val demoWatchedAppSession = DemoWatchedAppSession(
+        settingsRepository = settingsRepository,
+        clock = demoAppClock,
+        foregroundAppReader = demoForegroundAppReader,
+        monitor = demoSleepGuardMonitor,
+        reminderCoordinator = sleepGuardReminderCoordinator,
+    )
 
     val prepareSleepGuardSetup = PrepareSleepGuardSetup(
         settingsRepository = settingsRepository,
@@ -66,6 +103,9 @@ class AppContainer(
 
     val demoForegroundAppController: DemoForegroundAppReader
         get() = demoForegroundAppReader
+
+    val demoClock: DemoAppClock
+        get() = demoAppClock
 
     val demoReminderController: InAppPetReminderPresenter
         get() = demoReminderPresenter

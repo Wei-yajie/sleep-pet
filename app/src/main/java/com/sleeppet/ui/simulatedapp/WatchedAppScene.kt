@@ -19,10 +19,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -33,10 +35,16 @@ import androidx.compose.ui.unit.dp
 import com.sleeppet.R
 import com.sleeppet.app.AppContainer
 import com.sleeppet.domain.model.WatchedApp
+import com.sleeppet.domain.model.UserSettings
+import com.sleeppet.ui.reminder.PetReminderOverlay
 import com.sleeppet.ui.components.SleepPetTextButton
 import com.sleeppet.ui.theme.SleepPetShapes
 import com.sleeppet.ui.theme.SleepPetSpacing
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class FeedCard(
     val titleResource: Int,
@@ -49,6 +57,7 @@ fun WatchedAppRoute(
     container: AppContainer,
     appId: String,
     onBack: () -> Unit,
+    onChat: () -> Unit,
 ) {
     var app by remember(appId) { mutableStateOf<WatchedApp?>(null) }
     LaunchedEffect(container, appId) {
@@ -66,7 +75,37 @@ fun WatchedAppRoute(
                 .background(MaterialTheme.colorScheme.background),
         )
     } else {
-        WatchedAppScene(app = readyApp, onBack = onBack)
+        val reminderState by container.demoReminderController.presentationState.collectAsState()
+        val settings by container.settingsRepository.settings.collectAsState(initial = UserSettings())
+        val scope = rememberCoroutineScope()
+        LaunchedEffect(container, readyApp.id) {
+            container.demoWatchedAppSession.enter(readyApp.id)
+            try {
+                awaitCancellation()
+            } finally {
+                withContext(NonCancellable) {
+                    container.demoWatchedAppSession.leave()
+                }
+            }
+        }
+        Box(modifier = Modifier.fillMaxSize()) {
+            WatchedAppScene(app = readyApp, onBack = onBack)
+            PetReminderOverlay(
+                state = reminderState,
+                petType = settings.petType,
+                onChat = {
+                    container.sleepGuardReminderCoordinator.dismissForChatHandoff()
+                    onChat()
+                },
+                onSnooze = {
+                    scope.launch { container.sleepGuardReminderCoordinator.snooze() }
+                },
+                onDisableTonight = {
+                    scope.launch { container.sleepGuardReminderCoordinator.disableTonight() }
+                },
+                onMinimizedPetTapped = container.sleepGuardReminderCoordinator::onMinimizedPetTapped,
+            )
+        }
     }
 }
 
@@ -90,6 +129,16 @@ private fun WatchedAppScene(
             R.string.watched_scene_card_title_3,
             R.string.watched_scene_card_body_3,
             listOf(MaterialTheme.colorScheme.secondary.copy(alpha = 0.50f), MaterialTheme.colorScheme.surface),
+        ),
+        FeedCard(
+            R.string.watched_scene_card_title_4,
+            R.string.watched_scene_card_body_4,
+            listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f), MaterialTheme.colorScheme.surfaceVariant),
+        ),
+        FeedCard(
+            R.string.watched_scene_card_title_5,
+            R.string.watched_scene_card_body_5,
+            listOf(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f), MaterialTheme.colorScheme.surface),
         ),
     )
 
@@ -137,7 +186,7 @@ private fun WatchedAppScene(
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
-        items(cards) { card ->
+        items(items = cards, key = { it.titleResource }) { card ->
             Surface(
                 shape = SleepPetShapes.Large,
                 color = MaterialTheme.colorScheme.surface,
@@ -159,10 +208,36 @@ private fun WatchedAppScene(
                     }
                     Text(
                         text = stringResource(card.bodyResource),
-                        modifier = Modifier.padding(SleepPetSpacing.Large),
+                        modifier = Modifier.padding(
+                            start = SleepPetSpacing.Large,
+                            top = SleepPetSpacing.Large,
+                            end = SleepPetSpacing.Large,
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(SleepPetSpacing.Large),
+                        horizontalArrangement = Arrangement.spacedBy(SleepPetSpacing.XLarge),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.watched_scene_like),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        Text(
+                            text = stringResource(R.string.watched_scene_comment),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        Text(
+                            text = stringResource(R.string.watched_scene_share),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
             }
         }

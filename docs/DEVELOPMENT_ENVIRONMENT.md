@@ -45,6 +45,8 @@ Do not replace this with a session-only `$env:JAVA_HOME = ...` workaround.
 The cold-boot retry does not wipe emulator data. It only bypasses a stale Quick Boot snapshot for that launch.
 The AVD and Android user data are stored under `.android-review/` in this repository. The launcher never adopts another project's emulator and never terminates or replaces the shared ADB server. If shared ADB is unresponsive, the command fails with an explicit maintenance error.
 
+`tools/android-review/open-main-flow.ps1` builds and installs the Debug APK, then opens `MainActivity`, which is the product's normal onboarding and demo flow. It does not add a component launcher to the emulator. Use the Windows desktop `Sleep Pet Component Gallery` shortcut only for the D01 visual component review; it intentionally opens the debug-only `ComponentGalleryActivity`.
+
 ## Diagnostics
 
 - Orchestration and Gradle/install output: `.tmp/android-review.log`

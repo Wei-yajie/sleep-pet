@@ -42,4 +42,25 @@ class DemoAdaptersTest {
         assertEquals(instant, clock.now())
         assertEquals(ZoneOffset.UTC, clock.zoneId())
     }
+
+    @Test
+    fun demoClockAcceleratesOneLogicalMinutePerSecond() {
+        val backingClock = MutableClock(Instant.parse("2026-07-15T12:00:00Z"))
+        val clock = DemoAppClock(backingClock)
+        clock.beginAcceleratedSession(23 * 60)
+
+        backingClock.current = backingClock.current.plusSeconds(1)
+
+        assertEquals(Instant.parse("2026-07-15T23:02:00Z"), clock.now())
+    }
+}
+
+private class MutableClock(
+    var current: Instant,
+) : Clock() {
+    override fun getZone() = ZoneOffset.UTC
+
+    override fun withZone(zone: java.time.ZoneId): Clock = Clock.fixed(current, zone)
+
+    override fun instant(): Instant = current
 }

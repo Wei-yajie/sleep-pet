@@ -12,17 +12,28 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.sleeppet.SleepPetApplication
 import com.sleeppet.app.AppContainer
+import com.sleeppet.domain.model.SleepSound
+import com.sleeppet.ui.audio.SleepAudioRoute
+import com.sleeppet.ui.chat.BedtimeChatRoute
 import com.sleeppet.ui.setup.SleepGuardSetupRoute
 import com.sleeppet.ui.simulatedapp.WatchedAppRoute
+import com.sleeppet.ui.sleepmode.SleepModeRoute
 import kotlinx.coroutines.flow.first
 
 private object SleepPetRoute {
     const val Entry = "entry"
     const val Setup = "setup"
     const val WatchedApp = "watched-app"
+    const val Chat = "chat"
+    const val Audio = "audio"
+    const val Sleep = "sleep"
     const val AppIdArgument = "appId"
+    const val SessionIdArgument = "sessionId"
+    const val SoundArgument = "sound"
 
     fun watchedApp(appId: String) = "$WatchedApp/$appId"
+    fun audio(sessionId: String) = "$Audio/$sessionId"
+    fun sleep(sessionId: String, sound: SleepSound) = "$Sleep/$sessionId/${sound.name}"
 }
 
 @Composable
@@ -71,6 +82,44 @@ fun SleepPetApp(
                 container = container,
                 appId = appId,
                 onBack = { navController.popBackStack() },
+                onChat = { navController.navigate(SleepPetRoute.Chat) },
+            )
+        }
+        composable(SleepPetRoute.Chat) {
+            BedtimeChatRoute(
+                container = container,
+                onBack = { navController.popBackStack() },
+                onCompleted = { sessionId ->
+                    navController.navigate(SleepPetRoute.audio(sessionId)) {
+                        popUpTo(SleepPetRoute.Chat) { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable("${SleepPetRoute.Audio}/{${SleepPetRoute.SessionIdArgument}}") { entry ->
+            val sessionId = entry.arguments?.getString(SleepPetRoute.SessionIdArgument).orEmpty()
+            SleepAudioRoute(
+                container = container,
+                sessionId = sessionId,
+                onBack = { navController.popBackStack() },
+                onContinue = { id, sound ->
+                    navController.navigate(SleepPetRoute.sleep(id, sound)) {
+                        popUpTo(SleepPetRoute.Audio) { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable(
+            "${SleepPetRoute.Sleep}/{${SleepPetRoute.SessionIdArgument}}/{${SleepPetRoute.SoundArgument}}",
+        ) { entry ->
+            val sessionId = entry.arguments?.getString(SleepPetRoute.SessionIdArgument).orEmpty()
+            val sound = entry.arguments?.getString(SleepPetRoute.SoundArgument)
+                ?.let { value -> runCatching { SleepSound.valueOf(value) }.getOrNull() }
+                ?: SleepSound.SILENT
+            SleepModeRoute(
+                container = container,
+                sessionId = sessionId,
+                sound = sound,
             )
         }
     }

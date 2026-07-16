@@ -1,5 +1,6 @@
 param(
-    [switch] $PauseOnError
+    [switch] $PauseOnError,
+    [switch] $OpenMainApp
 )
 
 $ErrorActionPreference = "Stop"
@@ -9,7 +10,9 @@ $toolsDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 $config = Get-SleepPetReviewConfig
 Initialize-SleepPetReviewEnvironment -Config $config
-$launchMutex = [System.Threading.Mutex]::new($false, "Local\SleepPetComponentGalleryLauncher")
+$targetActivity = if ($OpenMainApp) { $config.MainActivity } else { $config.ComponentGalleryActivity }
+$targetLabel = if ($OpenMainApp) { "Sleep Pet app" } else { "Component gallery" }
+$launchMutex = [System.Threading.Mutex]::new($false, "Local\SleepPetReviewLauncher-$targetLabel")
 $hasLaunchMutex = $false
 
 function Invoke-ReviewDeviceCommand {
@@ -49,11 +52,11 @@ try {
     }
 
     if (-not $hasLaunchMutex) {
-        Write-Host "Component Gallery is already starting."
+        Write-Host "$targetLabel is already starting."
         exit 0
     }
 
-    Set-Content -LiteralPath $config.Log -Value ("[{0}] Component gallery launch requested." -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"))
+    Set-Content -LiteralPath $config.Log -Value ("[{0}] {1} launch requested." -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $targetLabel)
 
     try {
         & (Join-Path $toolsDir "ensure-emulator.ps1") -Config $config
@@ -68,11 +71,11 @@ try {
             -Description "Dismissing emulator keyguard"
 
         & (Join-Path $toolsDir "ensure-debug-apk.ps1") -Config $config
-        & (Join-Path $toolsDir "open-activity.ps1") -Config $config -Activity $config.ComponentGalleryActivity
+        & (Join-Path $toolsDir "open-activity.ps1") -Config $config -Activity $targetActivity
         & (Join-Path $toolsDir "center-emulator-window.ps1") -TitlePattern "Android Emulator - $($config.AvdName)*" |
             ForEach-Object { Add-Content -LiteralPath $config.Log -Value $_ }
 
-        Write-SleepPetReviewLog -Config $config -Message "Component gallery opened."
+        Write-SleepPetReviewLog -Config $config -Message "$targetLabel opened."
         Start-Sleep -Seconds 1
         exit 0
     } catch {

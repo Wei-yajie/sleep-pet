@@ -29,6 +29,7 @@ function Get-SleepPetReviewConfig {
         EmulatorPort = "5556"
         Package = "com.sleeppet.debug"
         DebugApk = Join-Path $projectDir "app\build\outputs\apk\debug\app-debug.apk"
+        MainActivity = "com.sleeppet.MainActivity"
         ComponentGalleryActivity = "com.sleeppet.ComponentGalleryActivity"
         Log = Join-Path $projectDir ".tmp\android-review.log"
         EmulatorStdoutLog = Join-Path $projectDir ".tmp\emulator-stdout.log"
