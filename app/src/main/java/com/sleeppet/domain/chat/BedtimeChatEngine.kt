@@ -48,6 +48,7 @@ sealed interface BedtimeChatEvent {
     data class ChoosePath(val path: ChatPath) : BedtimeChatEvent
     data class SubmitText(val text: String) : BedtimeChatEvent
     data object Continue : BedtimeChatEvent
+    data object Finish : BedtimeChatEvent
     data class ChooseStopReason(val reason: CannotStopReason) : BedtimeChatEvent
     data object CountdownTick : BedtimeChatEvent
 }
@@ -66,6 +67,7 @@ class BedtimeChatEngine {
             is BedtimeChatEvent.ChoosePath -> choosePath(state, event.path)
             is BedtimeChatEvent.SubmitText -> submitText(state, event.text)
             BedtimeChatEvent.Continue -> continueChat(state)
+            BedtimeChatEvent.Finish -> finishChat(state)
             is BedtimeChatEvent.ChooseStopReason -> chooseStopReason(state)
             BedtimeChatEvent.CountdownTick -> tickCountdown(state)
         }
@@ -140,6 +142,11 @@ class BedtimeChatEngine {
             else -> return rejected(state)
         }
         return accepted(next)
+    }
+
+    private fun finishChat(state: BedtimeChatState): BedtimeChatTransition {
+        if (state.interaction != ChatInteraction.CONTINUE) return rejected(state)
+        return accepted(state.copy(completed = true))
     }
 
     private fun chooseStopReason(state: BedtimeChatState): BedtimeChatTransition {

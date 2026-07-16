@@ -1,6 +1,7 @@
 package com.sleeppet.ui.simulatedapp
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,13 +31,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sleeppet.R
 import com.sleeppet.app.AppContainer
 import com.sleeppet.domain.model.WatchedApp
 import com.sleeppet.domain.model.UserSettings
+import com.sleeppet.demo.reminder.PetReminderPresentationState
 import com.sleeppet.ui.reminder.PetReminderOverlay
+import com.sleeppet.domain.pet.PetPose
+import com.sleeppet.domain.pet.PetVisualState
+import com.sleeppet.ui.components.PetAppearance
 import com.sleeppet.ui.components.SleepPetTextButton
 import com.sleeppet.ui.theme.SleepPetShapes
 import com.sleeppet.ui.theme.SleepPetSpacing
@@ -90,6 +97,12 @@ fun WatchedAppRoute(
         }
         Box(modifier = Modifier.fillMaxSize()) {
             WatchedAppScene(app = readyApp, onBack = onBack)
+            if (reminderState is PetReminderPresentationState.Hidden) {
+                AmbientWaitingPet(
+                    petType = settings.petType,
+                    onClick = container.sleepGuardReminderCoordinator::onMinimizedPetTapped,
+                )
+            }
             PetReminderOverlay(
                 state = reminderState,
                 petType = settings.petType,
@@ -104,6 +117,36 @@ fun WatchedAppRoute(
                     scope.launch { container.sleepGuardReminderCoordinator.disableTonight() }
                 },
                 onMinimizedPetTapped = container.sleepGuardReminderCoordinator::onMinimizedPetTapped,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AmbientWaitingPet(
+    petType: com.sleeppet.domain.model.PetType,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(SleepPetSpacing.Large),
+        contentAlignment = Alignment.TopEnd,
+    ) {
+        Box(
+            modifier = Modifier
+                .semantics {
+                    contentDescription = "安静等你的宠物"
+                }
+                .clickable(
+                    onClickLabel = stringResource(R.string.reminder_expand_accessibility),
+                    onClick = onClick,
+                ),
+        ) {
+            PetAppearance(
+                visualState = PetVisualState(petType, PetPose.WAITING_WITH_BLANKET),
+                size = 88.dp,
             )
         }
     }

@@ -27,6 +27,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -331,6 +333,19 @@ private fun WatchedAppsPage(
     onBack: () -> Unit,
     onComplete: () -> Unit,
 ) {
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val filteredApps = remember(form.watchedApps, searchQuery) {
+        val query = searchQuery.trim()
+        if (query.isEmpty()) {
+            form.watchedApps
+        } else {
+            form.watchedApps.filter { app ->
+                app.displayName.contains(query, ignoreCase = true) ||
+                    app.id.contains(query, ignoreCase = true)
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -363,7 +378,30 @@ private fun WatchedAppsPage(
                     SetupSectionTitle(androidx.compose.ui.res.stringResource(R.string.setup_watched_apps_title))
                 }
             }
-            items(form.watchedApps, key = WatchedApp::id) { app ->
+            item {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = {
+                        Text(androidx.compose.ui.res.stringResource(R.string.setup_watched_apps_search))
+                    },
+                )
+            }
+            if (filteredApps.isEmpty()) {
+                item {
+                    SleepPetCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = androidx.compose.ui.res.stringResource(R.string.setup_watched_apps_empty),
+                            modifier = Modifier.padding(SleepPetSpacing.Large),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+            items(filteredApps, key = WatchedApp::id) { app ->
                 WatchedAppChoice(
                     app = app,
                     onClick = {

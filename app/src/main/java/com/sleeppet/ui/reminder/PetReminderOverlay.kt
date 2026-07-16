@@ -142,7 +142,7 @@ private fun MinimizedReminder(
                 ),
         ) {
             PetAppearance(
-                visualState = PetVisualState(petType, PetPose.WAITING_SITTING),
+                visualState = PetVisualState(petType, PetPose.WAITING_WITH_BLANKET),
                 size = 84.dp,
             )
         }

@@ -3,6 +3,7 @@ package com.sleeppet.demo.sleepguard
 import com.sleeppet.demo.apps.DemoForegroundAppReader
 import com.sleeppet.demo.time.DemoAppClock
 import com.sleeppet.demo.reminder.SleepGuardReminderCoordinator
+import com.sleeppet.domain.model.SleepGuardRuntimeState
 import com.sleeppet.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.first
 
@@ -15,6 +16,7 @@ class DemoWatchedAppSession(
 ) {
     suspend fun enter(appId: String) {
         val settings = settingsRepository.settings.first()
+        settingsRepository.updateSleepGuardRuntimeState { it.prepareForDemoEntry() }
         clock.beginAcceleratedSession(settings.sleepStartMinute)
         foregroundAppReader.setForegroundAppId(appId)
         reminderCoordinator.start()
@@ -28,3 +30,10 @@ class DemoWatchedAppSession(
         clock.resetSession()
     }
 }
+
+internal fun SleepGuardRuntimeState.prepareForDemoEntry(): SleepGuardRuntimeState =
+    if (nightDate == null) {
+        SleepGuardRuntimeState()
+    } else {
+        copy(watchedUsageStartedAt = null)
+    }

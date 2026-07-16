@@ -1,9 +1,9 @@
 package com.sleeppet.ui.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -47,7 +48,6 @@ import com.sleeppet.ui.components.PetAppearance
 import com.sleeppet.ui.components.SleepPetChatBubble
 import com.sleeppet.ui.components.SleepPetPrimaryButton
 import com.sleeppet.ui.components.SleepPetSecondaryButton
-import com.sleeppet.ui.components.SleepPetTextButton
 import com.sleeppet.domain.pet.PetPose
 import com.sleeppet.domain.pet.PetVisualState
 import com.sleeppet.ui.theme.SleepPetSpacing
@@ -143,14 +143,13 @@ private fun BedtimeChatScreen(
             .imePadding()
             .padding(horizontal = SleepPetSpacing.Large),
     ) {
-        Row(
+        Box(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            contentAlignment = Alignment.TopCenter,
         ) {
-            SleepPetTextButton(text = stringResource(R.string.chat_back), onClick = onBack)
             PetAppearance(
                 visualState = PetVisualState(petType, PetPose.NORMAL),
-                size = 64.dp,
+                size = 96.dp,
             )
         }
         LazyColumn(
@@ -172,6 +171,7 @@ private fun BedtimeChatScreen(
             when (state.interaction) {
                 ChatInteraction.CHOOSE_PATH -> ChatPathChoices(
                     enabled = sessionId != null,
+                    onBack = onBack,
                     onChoose = { path, label ->
                         move(BedtimeChatEvent.ChoosePath(path), label)
                         sessionId?.let { id ->
@@ -233,15 +233,24 @@ private fun BedtimeChatScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                ChatInteraction.CONTINUE -> SleepPetPrimaryButton(
-                    text = if (isClosingContent(state.content)) {
-                        stringResource(R.string.chat_choose_sound)
-                    } else {
-                        stringResource(R.string.chat_continue)
-                    },
-                    onClick = { move(BedtimeChatEvent.Continue) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                ChatInteraction.CONTINUE -> {
+                    SleepPetPrimaryButton(
+                        text = if (isClosingContent(state.content)) {
+                            stringResource(R.string.chat_choose_sound)
+                        } else {
+                            stringResource(R.string.chat_continue)
+                        },
+                        onClick = { move(BedtimeChatEvent.Continue) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (!isClosingContent(state.content)) {
+                        SleepPetSecondaryButton(
+                            text = stringResource(R.string.chat_finish),
+                            onClick = { move(BedtimeChatEvent.Finish) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
                 ChatInteraction.COUNTDOWN -> Text(
                     text = stringResource(R.string.chat_countdown_hint),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -255,6 +264,7 @@ private fun BedtimeChatScreen(
 @Composable
 private fun ChatPathChoices(
     enabled: Boolean,
+    onBack: () -> Unit,
     onChoose: (ChatPath, String) -> Unit,
 ) {
     val choices = listOf(
@@ -272,6 +282,11 @@ private fun ChatPathChoices(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+    SleepPetSecondaryButton(
+        text = stringResource(R.string.chat_back),
+        onClick = onBack,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable

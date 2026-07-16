@@ -31,6 +31,7 @@ import com.sleeppet.domain.repository.SettingsRepository
 import com.sleeppet.domain.repository.WatchedAppRepository
 import com.sleeppet.domain.setup.CompleteSleepGuardSetup
 import com.sleeppet.domain.setup.PrepareSleepGuardSetup
+import com.sleeppet.platform.apps.AndroidInstalledAppReader
 
 class AppContainer(
     context: Context,
@@ -52,12 +53,16 @@ class AppContainer(
 
     private val demoForegroundAppReader = DemoForegroundAppReader()
     private val demoReminderPresenter = InAppPetReminderPresenter()
+    private val androidInstalledAppReader = AndroidInstalledAppReader(applicationContext)
 
     // Mode selection stays here so UI and domain code never branch on DEMO/PRODUCTION.
     private val demoAppClock = DemoAppClock()
     val appClock: AppClock = selectPlatform(demoAppClock)
     val foregroundAppReader: ForegroundAppReader = selectPlatform(demoForegroundAppReader)
-    val installedAppReader: InstalledAppReader = selectPlatform(DemoInstalledAppReader())
+    val installedAppReader: InstalledAppReader = when (mode) {
+        AppExperienceMode.DEMO -> DemoInstalledAppReader()
+        AppExperienceMode.PRODUCTION -> androidInstalledAppReader
+    }
     val reminderPresenter: PetReminderPresenter = selectPlatform(demoReminderPresenter)
     val sleepAudioPlayer: SleepAudioPlayer = selectPlatform(DemoSleepAudioPlayer())
 

@@ -19,6 +19,8 @@
     <string name="setup_threshold_title">连续刷多久后，需要我来找你？</string>
     <string name="setup_threshold_minutes">%1$d 分钟</string>
     <string name="setup_watched_apps_title">哪些 App 容易让你睡前停不下来？</string>
+    <string name="setup_watched_apps_search">搜索 App</string>
+    <string name="setup_watched_apps_empty">没有找到匹配的 App，可以换个关键词试试。</string>
     <string name="setup_watched_apps_note">只在你设置的睡眠守护时间内，我才会轻轻来找你。</string>
     <string name="setup_details_confirm">确认</string>
     <string name="setup_back">返回上一步</string>
@@ -59,6 +61,7 @@
     <string name="chat_input_privacy">这句话只留在当前页面，不会保存。</string>
     <string name="chat_send">说给我听</string>
     <string name="chat_continue">嗯，继续</string>
+    <string name="chat_finish">我说完了</string>
     <string name="chat_choose_sound">选一个陪你入睡的声音</string>
     <string name="chat_anxious_ask">现在最让你放不下的，是哪一件事？写一句就好。</string>
     <string name="chat_anxious_set_aside">我听见了。今晚先不用把它解决，我们把它轻轻放到明天。</string>
@@ -96,4 +99,8 @@
     <string name="audio_enter_sleep">进入睡眠模式</string>
     <string name="sleep_mode_message">现在闭眼就好，\n我们明天见。</string>
     <string name="sleep_mode_stop_sound">停止声音</string>
+    <string name="home_greeting">今晚，我陪你</string>
+    <string name="home_companion_copy">准备好睡觉了吗？</string>
+    <string name="home_start_bedtime">开始今晚的陪伴</string>
+    <string name="home_edit_setup">调整睡眠守护设置</string>
 </resources>

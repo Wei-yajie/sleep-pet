@@ -26,6 +26,7 @@ class BedtimeChatEngineTest {
         val initial = engine.initialState()
         assertRejected(initial, BedtimeChatEvent.SubmitText("too soon"))
         assertRejected(initial, BedtimeChatEvent.Continue)
+        assertRejected(initial, BedtimeChatEvent.Finish)
         assertRejected(initial, BedtimeChatEvent.CountdownTick)
 
         val anxious = accepted(initial, BedtimeChatEvent.ChoosePath(ChatPath.ANXIOUS))
@@ -35,6 +36,16 @@ class BedtimeChatEngineTest {
             BedtimeChatEvent.ChooseStopReason(CannotStopReason.HANDS_KEEP_MOVING),
         )
         assertRejected(anxious, BedtimeChatEvent.ChoosePath(ChatPath.TIRED))
+    }
+
+    @Test
+    fun finishCompletesChatFromAContinueChoice() {
+        var state = accepted(engine.initialState(), BedtimeChatEvent.ChoosePath(ChatPath.TIRED))
+        state = accepted(state, BedtimeChatEvent.SubmitText("今天有点累"))
+
+        val finished = accepted(state, BedtimeChatEvent.Finish)
+
+        assertTrue(finished.completed)
     }
 
     @Test

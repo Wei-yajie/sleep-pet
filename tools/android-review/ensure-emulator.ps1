@@ -283,14 +283,27 @@ function Start-ReviewEmulator {
         "-netdelay", "none",
         "-netspeed", "full",
         "-scale", "1.0",
+        "-gpu", "swiftshader_indirect",
         "-adb-path", $Config.Adb
     ) | ForEach-Object { $emulatorArguments.Add($_) }
     if ($ColdBoot) {
         $emulatorArguments.Add("-no-snapshot-load")
     }
 
-    Set-Content -LiteralPath $Config.EmulatorStdoutLog -Value ""
-    Set-Content -LiteralPath $Config.EmulatorStderrLog -Value ""
+    $logDeadline = (Get-Date).AddSeconds(15)
+    do {
+        try {
+            Set-Content -LiteralPath $Config.EmulatorStdoutLog -Value ""
+            Set-Content -LiteralPath $Config.EmulatorStderrLog -Value ""
+            $logsReady = $true
+        } catch [System.IO.IOException] {
+            $logsReady = $false
+            Start-Sleep -Milliseconds 500
+        }
+    } while (-not $logsReady -and (Get-Date) -lt $logDeadline)
+    if (-not $logsReady) {
+        throw "Previous emulator process did not release its review log files in time."
+    }
     $emulatorProcess = Start-Process -FilePath $Config.Emulator `
         -ArgumentList $emulatorArguments `
         -RedirectStandardOutput $Config.EmulatorStdoutLog `

@@ -1111,6 +1111,30 @@ Avoid God classes.
 4. Check the primary demo flow remains reachable.
 5. Report exact verification results.
 
+### UI Change Acceptance
+
+If a change adds, edits, or generates any user-facing UI, navigation, layout,
+Compose component, visual state, animation, or UI asset, the task is not
+complete after compilation alone. After the relevant build and test commands:
+
+1. Open the current app build with the checked-in Android review launcher.
+2. Manually inspect the changed screen and the primary flow around it.
+3. Keep the app available for user acceptance and report the exact launcher
+   command and manual QA result.
+
+Use the existing launchers instead of creating ad-hoc commands:
+
+```powershell
+.\tools\android-review\open-main-flow.ps1
+.\tools\android-review\open-component-gallery.ps1
+```
+
+Use `open-main-flow.ps1` for product-flow changes and
+`open-component-gallery.ps1` for reusable component changes. If the launcher
+cannot open the app, inspect the documented `.tmp/` logs and report the
+environment blocker; do not claim UI work is complete based only on build
+success.
+
 ---
 
 ## Required Verification Commands

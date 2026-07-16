@@ -66,6 +66,32 @@ class DemoSleepGuardMonitorTest {
 
         assertEquals(null, settingsRepository.runtime.value.watchedUsageStartedAt)
     }
+
+    @Test
+    fun demoEntryClearsBlockingRuntimeThatHasNoNightDate() {
+        val stale = SleepGuardRuntimeState(
+            automaticReminderCount = 3,
+            snoozedUntil = Instant.parse("2026-07-16T23:30:00Z"),
+            lastAutomaticReminderAt = Instant.parse("2026-07-16T23:20:00Z"),
+        )
+
+        assertEquals(SleepGuardRuntimeState(), stale.prepareForDemoEntry())
+    }
+
+    @Test
+    fun demoEntryKeepsCurrentNightConditionsButRestartsContinuousUsage() {
+        val nightDate = LocalDate.parse("2026-07-16")
+        val currentNight = SleepGuardRuntimeState(
+            nightDate = nightDate,
+            watchedUsageStartedAt = Instant.parse("2026-07-16T23:00:00Z"),
+            automaticReminderCount = 1,
+        )
+
+        assertEquals(
+            currentNight.copy(watchedUsageStartedAt = null),
+            currentNight.prepareForDemoEntry(),
+        )
+    }
 }
 
 private class FakeSettingsRepository(

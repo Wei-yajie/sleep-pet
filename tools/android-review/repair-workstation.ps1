@@ -11,7 +11,7 @@ Initialize-SleepPetReviewEnvironment -Config $config
 
 & (Join-Path $PSScriptRoot "ensure-review-avd.ps1") -Config $config
 
-& (Join-Path $PSScriptRoot "install-component-gallery-shortcut.ps1")
+& (Join-Path $PSScriptRoot "install-component-gallery-shortcut.ps1") -OpenMainApp
 if ($LASTEXITCODE -ne 0) {
     throw "Desktop shortcut repair failed."
 }

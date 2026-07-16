@@ -2,6 +2,8 @@ package com.sleeppet.app.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,8 +15,10 @@ import androidx.navigation.compose.rememberNavController
 import com.sleeppet.SleepPetApplication
 import com.sleeppet.app.AppContainer
 import com.sleeppet.domain.model.SleepSound
+import com.sleeppet.domain.model.UserSettings
 import com.sleeppet.ui.audio.SleepAudioRoute
 import com.sleeppet.ui.chat.BedtimeChatRoute
+import com.sleeppet.ui.home.SleepPetHomeScreen
 import com.sleeppet.ui.setup.SleepGuardSetupRoute
 import com.sleeppet.ui.simulatedapp.WatchedAppRoute
 import com.sleeppet.ui.sleepmode.SleepModeRoute
@@ -23,6 +27,7 @@ import kotlinx.coroutines.flow.first
 private object SleepPetRoute {
     const val Entry = "entry"
     const val Setup = "setup"
+    const val Home = "home"
     const val WatchedApp = "watched-app"
     const val Chat = "chat"
     const val Audio = "audio"
@@ -57,7 +62,7 @@ fun SleepPetApp(
                 val selectedApp = container.watchedAppRepository.watchedApps.first()
                     .firstOrNull { it.isSelected }
                 val destination = if (settings.setupCompleted && selectedApp != null) {
-                    SleepPetRoute.watchedApp(selectedApp.id)
+                    SleepPetRoute.Home
                 } else {
                     SleepPetRoute.Setup
                 }
@@ -76,12 +81,30 @@ fun SleepPetApp(
                 },
             )
         }
+        composable(SleepPetRoute.Home) {
+            val settings by container.settingsRepository.settings.collectAsState(initial = UserSettings())
+            val watchedApps by container.watchedAppRepository.watchedApps.collectAsState(initial = emptyList())
+            SleepPetHomeScreen(
+                petType = settings.petType,
+                onStartBedtime = {
+                    val selectedAppId = watchedApps.firstOrNull { it.isSelected }?.id
+                    if (selectedAppId != null) {
+                        navController.navigate(SleepPetRoute.watchedApp(selectedAppId))
+                    }
+                },
+                onEditSetup = { navController.navigate(SleepPetRoute.Setup) },
+            )
+        }
         composable("${SleepPetRoute.WatchedApp}/{${SleepPetRoute.AppIdArgument}}") { entry ->
             val appId = entry.arguments?.getString(SleepPetRoute.AppIdArgument).orEmpty()
             WatchedAppRoute(
                 container = container,
                 appId = appId,
-                onBack = { navController.popBackStack() },
+                onBack = {
+                    if (!navController.popBackStack(SleepPetRoute.Home, inclusive = false)) {
+                        navController.navigate(SleepPetRoute.Home) { launchSingleTop = true }
+                    }
+                },
                 onChat = { navController.navigate(SleepPetRoute.Chat) },
             )
         }
