@@ -355,7 +355,24 @@ for ($attempt = 0; $attempt -lt 180; $attempt++) {
             -ArgumentList @("-s", $Config.Serial, "emu", "avd", "name") `
             -TimeoutSeconds 5
         if (-not (Test-SleepPetAdbSuccess -Result $avdNameResult)) {
-            throw "Cannot verify the AVD behind $($Config.Serial): $(Get-SleepPetAdbFailureSummary -Result $avdNameResult)"
+            $failure = Get-SleepPetAdbFailureSummary -Result $avdNameResult
+            # ADB can still list a device while its emulator-console channel is
+            # hung. Only restart a process we have already verified as this
+            # project's AVD, and give it the same one-time cold-boot recovery
+            # used for an offline device.
+            if ((Test-EmulatorProcessRunning) -and $emulatorRestartCount -lt 1) {
+                $emulatorRestartCount++
+                Write-SleepPetReviewLog `
+                    -Config $Config `
+                    -Message "Configured emulator console did not respond ($failure); retrying once with a cold boot."
+                Stop-ConfiguredEmulator
+                $started = $false
+                $offlineSince = $null
+                $forceColdBootOnNextStart = $true
+                $attempt = -1
+                continue
+            }
+            throw "Cannot verify the AVD behind $($Config.Serial): $failure"
         }
         $connectedAvdName = ($avdNameResult.Output -split "`r?`n" |
             Where-Object { $_.Trim() -and $_.Trim() -ne "OK" } |
