@@ -134,3 +134,10 @@ Demo 中的时间、前台 App 和“次日到来”是可替换的底层模拟�
 提交 Demo 的完整体验从“设置睡眠守护”开始，经过模拟娱乐 App、宠物提醒、短聊天、声音选择和睡眠模式，最终到达次日的小红花、宠物变化以及周/月/年回顾。生产版会在不改写领域层和界面的前提下，逐步接入真实的可启动 App 读取、Usage Access、前台使用检测、悬浮窗、前台服务和 Media3 音频播放。
 
 冻结的提交 Demo 标签为 `demo.01`；生产适配起点及已验证 APK 信息见 [docs/checkpoints/production-start-demo-01.md](docs/checkpoints/production-start-demo-01.md)。
+
+## demo打开方式
+1. 打开 项目首页。
+2. 点击绿色 Code → Download ZIP。
+3. 解压 ZIP。
+4. 双击根目录中的 打开 Demo.cmd。
+注意：不能直接在 GitHub 网页上运行，必须先下载并解压；电脑也需要配置 README 中列出的 PowerShell 7、JDK 17 和 Android SDK。
